@@ -31,6 +31,44 @@ ProofPulse allows developers to discover coding challenges, submit their solutio
 | CI               | GitHub Actions                                        |
 | Containerization | Docker, Docker Compose, Nginx                         |
 
+## Live Deployment
+
+ProofPulse is deployed using Render and MongoDB Atlas.
+
+| Service     | Platform                  | URL                                      |
+| ----------- | ------------------------- | ---------------------------------------- |
+| Frontend    | Render Static Site        | https://proofpulse-frontend.onrender.com |
+| Backend API | Render Docker Web Service | https://proofpulse-api-m9d5.onrender.com |
+| Database    | MongoDB Atlas             | MongoDB Atlas Cloud                      |
+
+### Production Architecture
+
+```text
+Browser
+   |
+   v
+Render Static Site
+(React + Vite)
+   |
+   | HTTPS / REST API
+   v
+Render Web Service
+(Docker + Node.js + Express)
+   |
+   | Mongoose
+   v
+MongoDB Atlas
+```
+
+### Deployment Configuration
+
+- Frontend is built using Vite and deployed as a static site.
+- Backend is containerized using Docker and deployed as a Render Web Service.
+- MongoDB Atlas stores production application data.
+- Environment variables manage database connectivity, authentication, and CORS configuration.
+- GitHub Actions runs backend tests and frontend production builds.
+- Render automatically deploys updates from the main branch.
+
 ## Architecture
 
 ```text
