@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   Menu,
   X,
+  SunMoon,
 } from "lucide-react";
 
 const menuItems = [
@@ -81,6 +82,8 @@ export default function Sidebar({
   onNavigate,
   isAdmin = false,
   isAuthenticated = false,
+  theme = "dark",
+  onThemeChange,
   onCollapseChange,
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -237,6 +240,55 @@ export default function Sidebar({
             );
           })}
         </nav>
+
+        <section
+          className={`sidebar-appearance ${
+            collapsed ? "sidebar-appearance-collapsed" : ""
+          }`}
+          aria-label="Appearance"
+        >
+          {!collapsed && (
+            <div className="sidebar-appearance-heading">
+              <SunMoon size={16} aria-hidden="true" />
+              <span>Appearance</span>
+            </div>
+          )}
+          {collapsed ? (
+            <label
+              className="sidebar-appearance-compact"
+              title={`Appearance theme: ${theme}. Select a theme`}
+            >
+              <SunMoon size={19} aria-hidden="true" />
+              <select
+                aria-label={`Appearance theme, currently ${theme}`}
+                value={theme}
+                onChange={(event) => onThemeChange?.(event.target.value)}
+              >
+                <option value="dark">Dark</option>
+                <option value="light">Light</option>
+                <option value="dim">Dim</option>
+              </select>
+            </label>
+          ) : (
+            <div
+              className="sidebar-theme-segmented"
+              role="group"
+              aria-label="Appearance theme"
+            >
+              {["dark", "light", "dim"].map((option) => (
+                <button
+                  type="button"
+                  key={option}
+                  className={theme === option ? "sidebar-theme-active" : ""}
+                  aria-pressed={theme === option}
+                  onClick={() => onThemeChange?.(option)}
+                >
+                  {option[0].toUpperCase() + option.slice(1)}
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
 
         <div className="sidebar-footer">
           {!collapsed && (
