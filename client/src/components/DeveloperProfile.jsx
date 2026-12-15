@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -10,7 +10,6 @@ import {
   Target,
   Trophy,
 } from "lucide-react";
-import api from "../api/api";
 import { useAuth } from "../context/AuthContext";
 
 function getInitials(name) {
@@ -25,44 +24,15 @@ function getInitials(name) {
   );
 }
 
-function DeveloperProfile() {
+function DeveloperProfile({
+  submissions = [],
+  loading = false,
+  error = "",
+  onRetry,
+}) {
   const { user } = useAuth();
-  const [submissions, setSubmissions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [shareMessage, setShareMessage] = useState("");
   const [shareError, setShareError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadSubmissions() {
-      try {
-        const response = await api.get("/submissions/mine");
-
-        if (!cancelled) {
-          setSubmissions(response.data.data || []);
-        }
-      } catch (requestError) {
-        if (!cancelled) {
-          setError(
-            requestError.response?.data?.message ||
-              "Unable to load your portfolio data.",
-          );
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadSubmissions();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const name = user?.name || "Developer";
   const acceptedSubmissions = submissions.filter(
@@ -73,15 +43,18 @@ function DeveloperProfile() {
       .filter((submission) => submission.challenge?._id)
       .map((submission) => submission.challenge._id),
   );
-  const skills = acceptedSubmissions.reduce((result, submission) => {
-    const category = submission.challenge?.category;
+  const portfolioCategories = acceptedSubmissions.reduce(
+    (result, submission) => {
+      const category = submission.challenge?.category;
 
-    if (category) {
-      result.set(category, (result.get(category) || 0) + 1);
-    }
+      if (category) {
+        result.set(category, (result.get(category) || 0) + 1);
+      }
 
-    return result;
-  }, new Map());
+      return result;
+    },
+    new Map(),
+  );
   const awaitingReviewCount = submissions.filter((submission) =>
     ["Submitted", "In Review"].includes(submission.status),
   ).length;
@@ -118,7 +91,7 @@ function DeveloperProfile() {
         <div>
           <span className="eyebrow">DEVELOPER WORKSPACE</span>
           <h1>My Profile</h1>
-          <p>Your accepted projects and the skills they demonstrate.</p>
+          <p>Your developer identity and accepted project portfolio.</p>
         </div>
         <button
           type="button"
@@ -142,9 +115,12 @@ function DeveloperProfile() {
         </p>
       )}
       {error && (
-        <p className="profile-share-error" role="alert">
+        <div className="profile-load-error" role="alert">
           {error}
-        </p>
+          <button type="button" className="auth-nav-button" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
       )}
 
       <article className="profile-hero-card">
@@ -176,7 +152,9 @@ function DeveloperProfile() {
             <Target size={21} />
           </div>
           <span>Challenges completed</span>
-          <strong>{loading ? "…" : completedChallengeIds.size}</strong>
+          <strong>
+            {loading ? "…" : error ? "—" : completedChallengeIds.size}
+          </strong>
           <small>Distinct challenges with accepted work</small>
         </article>
 
@@ -185,7 +163,9 @@ function DeveloperProfile() {
             <Trophy size={21} />
           </div>
           <span>Accepted projects</span>
-          <strong>{loading ? "…" : acceptedSubmissions.length}</strong>
+          <strong>
+            {loading ? "…" : error ? "—" : acceptedSubmissions.length}
+          </strong>
           <small>Reviewed and accepted by an administrator</small>
         </article>
 
@@ -193,9 +173,11 @@ function DeveloperProfile() {
           <div className="profile-stat-icon">
             <BadgeCheck size={21} />
           </div>
-          <span>Verified skills</span>
-          <strong>{loading ? "…" : skills.size}</strong>
-          <small>Challenge categories with accepted evidence</small>
+          <span>Portfolio categories</span>
+          <strong>
+            {loading ? "…" : error ? "—" : portfolioCategories.size}
+          </strong>
+          <small>Categories represented by accepted work</small>
         </article>
 
         <article className="profile-stat-card">
@@ -203,12 +185,12 @@ function DeveloperProfile() {
             <CalendarDays size={21} />
           </div>
           <span>Awaiting review</span>
-          <strong>{loading ? "…" : awaitingReviewCount}</strong>
+          <strong>{loading ? "…" : error ? "—" : awaitingReviewCount}</strong>
           <small>Submitted or currently being reviewed</small>
         </article>
       </div>
 
-      <div className="profile-content-grid">
+      <div className="profile-content-grid profile-portfolio-grid">
         <article className="profile-panel">
           <div className="profile-panel-heading">
             <div>
@@ -220,6 +202,10 @@ function DeveloperProfile() {
 
           {loading ? (
             <p className="profile-loading">Loading your accepted projects...</p>
+          ) : error ? (
+            <p className="profile-loading">
+              Your portfolio summary is unavailable until submissions load.
+            </p>
           ) : acceptedSubmissions.length === 0 ? (
             <div className="profile-empty-state">
               <div className="profile-empty-icon">
@@ -259,51 +245,6 @@ function DeveloperProfile() {
               ))}
             </div>
           )}
-        </article>
-
-        <article className="profile-panel">
-          <div className="profile-panel-heading">
-            <div>
-              <span className="eyebrow">PROOF, NOT CLAIMS</span>
-              <h3>Verified skills</h3>
-            </div>
-            <BadgeCheck size={20} />
-          </div>
-
-          {loading ? (
-            <p className="profile-loading">Calculating verified skills...</p>
-          ) : skills.size === 0 ? (
-            <div className="profile-empty-state">
-              <div className="profile-empty-icon">
-                <BadgeCheck size={25} />
-              </div>
-              <h4>Skills are earned through accepted work.</h4>
-              <p>
-                Once a project is accepted, its challenge category appears here
-                as a verified skill with evidence.
-              </p>
-            </div>
-          ) : (
-            <div className="profile-skill-list">
-              {[...skills.entries()].map(([skill, evidenceCount]) => (
-                <div className="profile-skill-item" key={skill}>
-                  <span className="profile-verified-badge">
-                    <BadgeCheck size={16} />
-                    {skill}
-                  </span>
-                  <small>
-                    {evidenceCount} accepted project
-                    {evidenceCount !== 1 ? "s" : ""}
-                  </small>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="profile-panel-footer">
-            <span>Every verified skill links to accepted project evidence</span>
-            <ArrowUpRight size={17} />
-          </div>
         </article>
       </div>
     </section>

@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
 import ChallengeCard from "./components/ChallengeCard";
 import ChallengeForm from "./components/ChallengeForm";
 import ChallengeDetails from "./components/ChallengeDetails";
@@ -7,6 +7,7 @@ import Login from "./components/Login";
 import Register from "./components/Register";
 import Sidebar from "./components/Sidebar";
 import DeveloperProfile from "./components/DeveloperProfile";
+import SkillsEvidence from "./components/SkillsEvidence";
 import PublicDeveloperProfile from "./components/PublicDeveloperProfile";
 import Overview from "./components/Overview";
 import ActivityFeed from "./components/ActivityFeed";
@@ -46,6 +47,14 @@ const adminViews = [
   "admin-submissions",
 ];
 
+const themeOptions = ["dark", "light", "dim"];
+const themeStorageKey = "proofpulse_theme";
+
+function getStoredTheme() {
+  const storedTheme = window.localStorage.getItem(themeStorageKey);
+  return themeOptions.includes(storedTheme) ? storedTheme : "dark";
+}
+
 function App() {
   const { user, isAuthenticated, authLoading, logout } = useAuth();
 
@@ -65,9 +74,99 @@ function App() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("All");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [theme, setTheme] = useState(getStoredTheme);
+  const [submissionResult, setSubmissionResult] = useState({
+    userId: null,
+    submissions: [],
+    error: "",
+  });
+  const [submissionRetry, setSubmissionRetry] = useState(0);
   const formRef = useRef(null);
+  const loadedSubmissionsFor = useRef(null);
+  const loadingSubmissionsFor = useRef(null);
+  const submissionsRequestId = useRef(0);
   const requiresAuthentication = authenticatedViews.includes(activeView);
   const requiresAdmin = adminViews.includes(activeView);
+  const currentUserSubmissions =
+    isAuthenticated && submissionResult.userId === user?.id
+      ? submissionResult.submissions
+      : [];
+  const currentUserSubmissionsError =
+    isAuthenticated && submissionResult.userId === user?.id
+      ? submissionResult.error
+      : "";
+  const currentUserSubmissionsLoading = Boolean(
+    isAuthenticated &&
+      user?.id &&
+      ["profile", "skills"].includes(activeView) &&
+      submissionResult.userId !== user.id &&
+      !currentUserSubmissionsError,
+  );
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem(themeStorageKey, theme);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id) {
+      loadedSubmissionsFor.current = null;
+      loadingSubmissionsFor.current = null;
+      submissionsRequestId.current += 1;
+      return;
+    }
+
+    if (!["profile", "skills"].includes(activeView)) {
+      return;
+    }
+
+    if (
+      loadedSubmissionsFor.current === user.id ||
+      loadingSubmissionsFor.current === user.id
+    ) {
+      return;
+    }
+
+    const requestId = submissionsRequestId.current + 1;
+    submissionsRequestId.current = requestId;
+    loadingSubmissionsFor.current = user.id;
+
+    async function loadMySubmissions() {
+      try {
+        const response = await api.get("/submissions/mine");
+
+        if (submissionsRequestId.current === requestId) {
+          setSubmissionResult({
+            userId: user.id,
+            submissions: response.data.data || [],
+            error: "",
+          });
+          loadedSubmissionsFor.current = user.id;
+        }
+      } catch (requestError) {
+        if (submissionsRequestId.current === requestId) {
+          setSubmissionResult({
+            userId: user.id,
+            submissions: [],
+            error:
+              requestError.response?.data?.message ||
+              "Unable to load your submissions. Please try again.",
+          });
+        }
+      } finally {
+        if (submissionsRequestId.current === requestId) {
+          loadingSubmissionsFor.current = null;
+        }
+      }
+    }
+
+    loadMySubmissions();
+  }, [activeView, isAuthenticated, submissionRetry, user?.id]);
+
+  function retryMySubmissions() {
+    setSubmissionResult({ userId: null, submissions: [], error: "" });
+    setSubmissionRetry((previous) => previous + 1);
+  }
 
   useEffect(() => {
     function syncPublicProfile() {
@@ -296,6 +395,8 @@ function App() {
         activeView={activeView}
         isAdmin={user?.role === "admin"}
         isAuthenticated={isAuthenticated}
+        theme={theme}
+        onThemeChange={setTheme}
         onCollapseChange={setSidebarCollapsed}
         onNavigate={(view) => {
           setActiveView(view);
@@ -481,8 +582,20 @@ function App() {
           isAuthenticated &&
           user?.role === "admin" ? (
           <AdminSubmissions />
-        ) : ["profile", "skills"].includes(activeView) && isAuthenticated ? (
-          <DeveloperProfile />
+        ) : activeView === "profile" && isAuthenticated ? (
+          <DeveloperProfile
+            submissions={currentUserSubmissions}
+            loading={currentUserSubmissionsLoading}
+            error={currentUserSubmissionsError}
+            onRetry={retryMySubmissions}
+          />
+        ) : activeView === "skills" && isAuthenticated ? (
+          <SkillsEvidence
+            submissions={currentUserSubmissions}
+            loading={currentUserSubmissionsLoading}
+            error={currentUserSubmissionsError}
+            onRetry={retryMySubmissions}
+          />
         ) : ["submissions", "feedback"].includes(activeView) &&
           isAuthenticated ? (
           <MySubmissions onBack={() => setActiveView("challenges")} />
@@ -684,21 +797,23 @@ function App() {
                       own work.
                     </p>
 
-                    <button
-                      type="button"
-                      className="auth-submit"
-                      onClick={() => setAuthView("login")}
-                    >
-                      Log in
-                    </button>
+                    <div className="public-auth-actions">
+                      <button
+                        type="button"
+                        className="auth-submit"
+                        onClick={() => setAuthView("login")}
+                      >
+                        Log in
+                      </button>
 
-                    <button
-                      type="button"
-                      className="auth-nav-button auth-nav-primary"
-                      onClick={() => setAuthView("register")}
-                    >
-                      Create an account
-                    </button>
+                      <button
+                        type="button"
+                        className="auth-nav-button auth-nav-primary"
+                        onClick={() => setAuthView("register")}
+                      >
+                        Create an account
+                      </button>
+                    </div>
                   </section>
                 ) : null}
               </div>
