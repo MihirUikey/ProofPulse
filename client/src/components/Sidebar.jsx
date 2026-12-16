@@ -1,5 +1,5 @@
 import "./Sidebar.css";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LayoutDashboard,
   Target,
@@ -20,9 +20,18 @@ import {
   PlusCircle,
   ClipboardCheck,
   Menu,
-  X,
+  Monitor,
+  Moon,
+  Sun,
   SunMoon,
+  X,
 } from "lucide-react";
+
+const themeOptions = [
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dim", label: "Dim", icon: Monitor },
+];
 
 const menuItems = [
   {
@@ -93,6 +102,39 @@ export default function Sidebar({
   }, [collapsed, onCollapseChange]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [expandedMenu, setExpandedMenu] = useState("Challenges");
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const appearanceRef = useRef(null);
+  const appearanceTriggerRef = useRef(null);
+  const firstThemeOptionRef = useRef(null);
+
+  useEffect(() => {
+    if (!appearanceOpen) {
+      return undefined;
+    }
+
+    firstThemeOptionRef.current?.focus();
+
+    function handlePointerDown(event) {
+      if (!appearanceRef.current?.contains(event.target)) {
+        setAppearanceOpen(false);
+      }
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setAppearanceOpen(false);
+        appearanceTriggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [appearanceOpen]);
 
   const items = [...menuItems, ...(isAdmin ? [adminItem] : [])]
     .map((item) => ({
@@ -165,7 +207,10 @@ export default function Sidebar({
 
           <button
             className="sidebar-collapse-button"
-            onClick={() => setCollapsed(!collapsed)}
+            onClick={() => {
+              setCollapsed(!collapsed);
+              setAppearanceOpen(false);
+            }}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
@@ -242,6 +287,7 @@ export default function Sidebar({
         </nav>
 
         <section
+          ref={appearanceRef}
           className={`sidebar-appearance ${
             collapsed ? "sidebar-appearance-collapsed" : ""
           }`}
@@ -254,36 +300,68 @@ export default function Sidebar({
             </div>
           )}
           {collapsed ? (
-            <label
-              className="sidebar-appearance-compact"
-              title={`Appearance theme: ${theme}. Select a theme`}
-            >
-              <SunMoon size={19} aria-hidden="true" />
-              <select
-                aria-label={`Appearance theme, currently ${theme}`}
-                value={theme}
-                onChange={(event) => onThemeChange?.(event.target.value)}
+            <>
+              <button
+                ref={appearanceTriggerRef}
+                type="button"
+                className="sidebar-appearance-compact"
+                title="Change appearance"
+                aria-label={`Appearance: ${theme}. Choose theme`}
+                aria-haspopup="dialog"
+                aria-expanded={appearanceOpen}
+                aria-controls="sidebar-theme-popover"
+                onClick={() => setAppearanceOpen((open) => !open)}
               >
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-                <option value="dim">Dim</option>
-              </select>
-            </label>
+                <Monitor size={19} aria-hidden="true" />
+              </button>
+              {appearanceOpen && (
+                <div
+                  className="sidebar-theme-popover"
+                  id="sidebar-theme-popover"
+                  role="dialog"
+                  aria-label="Choose appearance theme"
+                >
+                  <span className="sidebar-theme-popover-title">
+                    Appearance
+                  </span>
+                  {themeOptions.map(({ value, label, icon: ThemeIcon }) => (
+                    <button
+                      type="button"
+                      key={value}
+                      ref={value === "dark" ? firstThemeOptionRef : undefined}
+                      className={
+                        theme === value ? "sidebar-theme-active" : ""
+                      }
+                      aria-pressed={theme === value}
+                      onClick={() => {
+                        onThemeChange?.(value);
+                        setAppearanceOpen(false);
+                        appearanceTriggerRef.current?.focus();
+                      }}
+                    >
+                      <ThemeIcon size={16} aria-hidden="true" />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           ) : (
             <div
               className="sidebar-theme-segmented"
               role="group"
               aria-label="Appearance theme"
             >
-              {["dark", "light", "dim"].map((option) => (
+              {themeOptions.map(({ value, label, icon: ThemeIcon }) => (
                 <button
                   type="button"
-                  key={option}
-                  className={theme === option ? "sidebar-theme-active" : ""}
-                  aria-pressed={theme === option}
-                  onClick={() => onThemeChange?.(option)}
+                  key={value}
+                  className={theme === value ? "sidebar-theme-active" : ""}
+                  aria-pressed={theme === value}
+                  onClick={() => onThemeChange?.(value)}
                 >
-                  {option[0].toUpperCase() + option.slice(1)}
+                  <ThemeIcon size={14} aria-hidden="true" />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
