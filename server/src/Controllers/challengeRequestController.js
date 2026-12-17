@@ -5,11 +5,12 @@ const Challenge = require("../models/Challenge");
 async function createChallengeRequest(req, res) {
   try {
     const { title, description, category, difficulty, reason } = req.body || {};
+    const fields = { title, description, category, difficulty, reason };
 
-    if (!title || !description || !category || !difficulty || !reason) {
+    if (Object.values(fields).some((value) => typeof value !== "string" || !value.trim())) {
       return res.status(400).json({
         success: false,
-        message: "All fields are required.",
+        message: "All fields are required and must be non-empty strings.",
       });
     }
 
