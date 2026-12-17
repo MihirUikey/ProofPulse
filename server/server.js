@@ -11,7 +11,7 @@ async function startServer() {
 
     console.log("MongoDB connected successfully!");
 
-    const PORT = process.env.PORT || 5000;
+    const PORT = process.env.PORT || 5001;
 
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`ProofPulse API running on port ${PORT}`);

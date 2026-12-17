@@ -192,6 +192,8 @@ docker compose exec -T mongodb mongorestore --drop --db proofpulse --archive < b
 
 ## Backend Development
 
+The backend listens on port `5001` by default, matching the frontend API fallback. Set `PORT` to override this when needed. Create `server/.env` with `MONGODB_URI` and `JWT_SECRET`; optionally set `PORT=5001` explicitly. Do not commit secrets.
+
 ```bash
 cd server
 npm install
@@ -200,13 +202,13 @@ npm start
 
 ## Frontend Development
 
+The frontend defaults to `http://127.0.0.1:5001/api`. If the backend uses another port or host, set `VITE_API_URL` in `client/.env.local` to the full API base URL (for example, `VITE_API_URL=http://127.0.0.1:5001/api`) before starting Vite. Keep the URL's `/api` suffix and restart the dev server after changing it.
+
 ```bash
 cd client
 npm install
 npm run dev
 ```
-
-For local development outside Docker, configure the frontend API URL and backend MongoDB connection appropriately.
 
 ## Testing
 

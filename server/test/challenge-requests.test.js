@@ -43,8 +43,42 @@ describe("challenge request workflow", () => {
     assert.equal(response.status, 400);
     assert.deepEqual(response.body, {
       success: false,
-      message: "All fields are required.",
+      message: "All fields are required and must be non-empty strings.",
     });
+  });
+
+  it("rejects whitespace-only fields and values with invalid types", async () => {
+    const user = await createUser();
+    const token = createToken(user);
+    const validRequest = {
+      title: "Create a reusable modal",
+      description: "Build and document a reusable modal component.",
+      category: "React",
+      difficulty: "Hard",
+      reason: "This is a common task for frontend developers.",
+    };
+
+    for (const invalidField of [
+      { title: "   " },
+      { description: "\t\n" },
+      { reason: "  " },
+      { title: 42 },
+      { description: { text: "A description" } },
+      { category: ["React"] },
+      { difficulty: null },
+      { reason: true },
+    ]) {
+      const response = await request(app)
+        .post("/api/challenge-requests")
+        .set("Authorization", `Bearer ${token}`)
+        .send({ ...validRequest, ...invalidField });
+
+      assert.equal(response.status, 400);
+      assert.deepEqual(response.body, {
+        success: false,
+        message: "All fields are required and must be non-empty strings.",
+      });
+    }
   });
 
   it("rejects invalid category and difficulty values", async () => {
